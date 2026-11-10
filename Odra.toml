@@ -1,0 +1,8 @@
+[[contracts]]
+fqn = "permit2::testing::token::TestToken"
+
+[[contracts]]
+fqn = "permit2::permit2::Permit2"
+
+[[contracts]]
+fqn = "permit2::testing::spender::TestSpender"

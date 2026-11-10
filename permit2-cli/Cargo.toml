@@ -1,0 +1,19 @@
+[package]
+name = "permit2-cli"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+permit2 = { path = ".." }
+odra = { workspace = true }
+odra-cli = { workspace = true }
+odra-modules = { workspace = true }
+casper-eip-712 = { workspace = true }
+getrandom = "0.2"
+
+[dev-dependencies]
+odra-test = { workspace = true }
+
+[[bin]]
+name = "permit2-cli"
+path = "bin/main.rs"

@@ -1,0 +1,51 @@
+[package]
+name = "permit2"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+odra = { workspace = true }
+odra-modules = { workspace = true }
+casper-eip-712 = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+odra-build = { workspace = true }
+
+[dev-dependencies]
+odra-test = { workspace = true }
+
+[build-dependencies]
+odra-build = { workspace = true }
+
+[[bin]]
+name = "permit2_build_contract"
+path = "bin/build_contract.rs"
+test = false
+
+[[bin]]
+name = "permit2_build_schema"
+path = "bin/build_schema.rs"
+test = false
+
+[workspace]
+members = [".", "permit2-cli"]
+default-members = ["."]
+resolver = "2"
+
+[workspace.dependencies]
+odra = { version = "2.10.1", default-features = false }
+odra-modules = { version = "2.10.1", default-features = false }
+odra-build = "2.10.1"
+odra-test = "2.10.1"
+odra-cli = "2.10.1"
+casper-eip-712 = { version = "1.2", default-features = false }
+
+[profile.release]
+codegen-units = 1
+lto = true
+panic = "abort"
+opt-level = "z"
+strip = true
+
+[profile.dev.package."*"]
+opt-level = 3
