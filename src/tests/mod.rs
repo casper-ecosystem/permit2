@@ -1,3 +1,4 @@
+mod admin;
 mod allowance_transfer;
 mod helpers;
 mod permit;

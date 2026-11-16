@@ -4,6 +4,14 @@
 //!   a single-use EIP-712 signature moves tokens directly. Unordered nonces.
 //! - Allowances (`approve`, `permit`, `transfer_from`): an expiring per-spender
 //!   allowance, set by a direct call or a signed `PermitSingle`. Ordered nonces.
+//!
+//! The deployer becomes the contract admin. "Admin" always means the Permit2
+//! administrator; "owner" always means a token owner. The admin role is backed
+//! by Odra's `Ownable2Step`, so its events and errors still say "owner".
+//! Only the admin can pause. While paused, transfers and new allowances revert
+//! with `UnpausedRequired`; revocations (`lockdown`, `invalidate_nonces`,
+//! `invalidate_unordered_nonces`) keep working so token owners can protect
+//! themselves during an incident.
 use crate::eip712::{
     self, PermitDetails, PermitSingle, PermitTransferFrom, PermitWitnessTransferFrom,
     TokenPermissions,
@@ -23,6 +31,8 @@ use odra::casper_types::{
 use odra::named_keys::{compound_key_value_storage, single_value_storage};
 use odra::prelude::*;
 use odra::ContractRef;
+use odra_modules::access::Ownable2Step;
+use odra_modules::security::Pauseable;
 
 /// The only CEP-18 entry point Permit2 calls. Argument names match Odra's
 /// `Cep18::transfer_from` and the reference CEP-18 build.
@@ -79,14 +89,63 @@ pub struct Permit2 {
     used_nonces: SubModule<Permit2UsedNoncesStorage>,
     /// `(owner, token, spender) -> allowance`.
     allowances: Mapping<(Address, Address, Address), PackedAllowance>,
+    /// The contract admin, transferred in two steps. Only the admin can pause.
+    admin: SubModule<Ownable2Step>,
+    /// Emergency stop for transfers and new allowances.
+    pauseable: SubModule<Pauseable>,
 }
 
 #[odra::module]
 impl Permit2 {
-    /// Stores the CAIP-2 chain name, e.g. `casper:casper-test`.
+    delegate! {
+        to self.pauseable {
+            /// Whether the contract is paused.
+            fn is_paused(&self) -> bool;
+        }
+    }
+
+    /// Stores the CAIP-2 chain name, e.g. `casper:casper-test`, and makes the
+    /// caller the contract admin.
     pub fn init(&mut self, chain_name: String) {
         self.chain_name.set(chain_name);
         self.used_nonces.init();
+        let installer = self.env().caller();
+        self.admin.init(installer);
+    }
+
+    /// The active contract admin, the only account that can pause and unpause.
+    pub fn get_admin(&self) -> Address {
+        self.admin.get_owner()
+    }
+
+    /// The account offered the admin role that has not accepted it yet.
+    pub fn get_pending_admin(&self) -> Option<Address> {
+        self.admin.get_pending_owner()
+    }
+
+    /// Admin only. Offers the admin role to `new_admin`, replacing any pending
+    /// offer. The caller stays admin until `new_admin` calls `accept_admin`.
+    pub fn transfer_admin(&mut self, new_admin: Address) {
+        self.admin.transfer_ownership(&new_admin);
+    }
+
+    /// Pending admin only. Completes the transfer started by `transfer_admin`.
+    pub fn accept_admin(&mut self) {
+        self.admin.accept_ownership();
+    }
+
+    /// Admin only. Stops transfers and new allowances. Reverts with
+    /// `UnpausedRequired` if already paused.
+    pub fn pause(&mut self) {
+        self.assert_admin();
+        self.pauseable.pause();
+    }
+
+    /// Admin only. Resumes normal operation. Reverts with `PausedRequired` if
+    /// not paused.
+    pub fn unpause(&mut self) {
+        self.assert_admin();
+        self.pauseable.unpause();
     }
 
     /// The CAIP-2 chain name stored at `init` and signed in every EIP-712 domain.
@@ -115,6 +174,7 @@ impl Permit2 {
         to: Address,
         requested_amount: U256,
     ) {
+        self.pauseable.require_not_paused();
         if requested_amount > amount {
             self.env().revert(Error::AmountExceedsPermitted);
         }
@@ -164,6 +224,7 @@ impl Permit2 {
         witness: [u8; 32],
         witness_type_string: String,
     ) {
+        self.pauseable.require_not_paused();
         if requested_amount > amount {
             self.env().revert(Error::AmountExceedsPermitted);
         }
@@ -225,6 +286,7 @@ impl Permit2 {
     /// Sets the caller's allowance for `spender` on `token`. Keeps the permit nonce.
     /// `expiration` is in seconds and inclusive; `0` means the current block only.
     pub fn approve(&mut self, token: Address, spender: Address, amount: U256, expiration: u64) {
+        self.pauseable.require_not_paused();
         let owner = self.env().caller();
         let key = (owner, token, spender);
         let expiration = self.effective_expiration(expiration);
@@ -256,6 +318,7 @@ impl Permit2 {
         nonce: u64,
         sig_deadline: u64,
     ) {
+        self.pauseable.require_not_paused();
         self.require_not_expired(sig_deadline);
 
         let key = (owner, token, spender);
@@ -297,6 +360,7 @@ impl Permit2 {
 
     /// Allowance transfer: the caller spends its allowance from `owner`.
     pub fn transfer_from(&mut self, owner: Address, to: Address, amount: U256, token: Address) {
+        self.pauseable.require_not_paused();
         let spender = self.env().caller();
         let key = (owner, token, spender);
         let mut allowed = self.allowances.get_or_default(&key);
@@ -367,6 +431,11 @@ impl Permit2 {
 }
 
 impl Permit2 {
+    /// Reverts with `CallerNotTheOwner` unless the caller is the contract admin.
+    fn assert_admin(&self) {
+        self.admin.assert_owner(&self.env().caller());
+    }
+
     /// Uniswap semantics: an expiration of `0` means "now".
     fn effective_expiration(&self, expiration: u64) -> u64 {
         if expiration == 0 {

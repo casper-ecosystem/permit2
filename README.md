@@ -6,7 +6,7 @@ Odra implementation of Uniswap-style Permit2 for CEP-18 tokens.
 
 | Entry point | Mode | Caller |
 | --- | --- | --- |
-| `init(chain_name)` | Setup | Deployer |
+| `init(chain_name)` | Setup | Deployer (becomes admin) |
 | `chain_name()`, `domain_separator()` | View | Anyone |
 | `permit_transfer_from(token, amount, nonce, deadline, owner, public_key, signature, to, requested_amount)` | Signature | Spender |
 | `permit_witness_transfer_from(token, amount, nonce, deadline, owner, public_key, signature, to, requested_amount, witness, witness_type_string)` | Signature | Spender |
@@ -17,6 +17,12 @@ Odra implementation of Uniswap-style Permit2 for CEP-18 tokens.
 | `transfer_from(owner, to, amount, token)` | Allowance | Spender |
 | `allowance(owner, token, spender)` | View | Anyone |
 | `lockdown(approvals)`, `invalidate_nonces(token, spender, new_nonce)` | Allowance | Owner |
+| `get_admin()`, `get_pending_admin()`, `is_paused()` | View | Anyone |
+| `pause()`, `unpause()` | Admin | Admin |
+| `transfer_admin(new_admin)` | Admin | Admin |
+| `accept_admin()` | Admin | Pending admin |
+
+"Owner" always means a token owner; "admin" is the Permit2 contract administrator.
 
 ## Signing
 
@@ -41,6 +47,8 @@ The owner signs the 32-byte EIP-712 digest with Casper's `crypto::sign`: ed25519
 - `deadline`, `sig_deadline`, `expiration` and the permit `nonce` are `u64` on-chain although typed `uint256` in the signed data, so values above `u64::MAX` (e.g. Uniswap's `MaxUint256` sig deadline) can never be submitted.
 - `invalidate_unordered_nonces` marks up to 256 of the caller's unordered nonces used, skips ones already used, and emits `UnorderedNonceInvalidation` with only the newly used nonces (none if nothing changed); more than 256 reverts with `ExcessiveInvalidation`. The transaction's runtime-args size usually binds first: Casper's Wasm lanes allow at most 1,024 bytes of args, and a random 256-bit nonce serializes to 33 bytes, so about 30 random nonces fit in one transaction (256 fit only when the nonces are small).
 - `invalidate_nonces` reverts with `InvalidNonce` unless `new_nonce` is greater than the current nonce, and with `ExcessiveInvalidation` if it skips more than 65,535 nonces.
+- Admin: the deployer is the admin. The role moves in two steps: `transfer_admin` names a pending admin, who must call `accept_admin`; until then the current admin keeps full control. The role cannot be renounced, so the contract can never be left paused with no one able to unpause it. It is backed by Odra's `Ownable2Step`, which is why its events and error names below say "owner".
+- Pause (Odra `Pauseable`): while paused, `permit_transfer_from`, `permit_witness_transfer_from`, `approve`, `permit` and `transfer_from` revert with 21001 `UnpausedRequired`, before any nonce is consumed. Revocations (`lockdown`, `invalidate_nonces`, `invalidate_unordered_nonces`) and views keep working. `pause` when paused reverts with 21001; `unpause` when not paused with 21000 `PausedRequired`. `pause`, `unpause` and `transfer_admin` from anyone but the admin get 20001 `CallerNotTheOwner`; `accept_admin` from anyone but the pending admin gets 20002 `CallerNotTheNewOwner`.
 - Errors: 38000 `SignatureExpired`, 38001 `InvalidSignature`, 38002 `InvalidSigner`, 38003 `NonceAlreadyUsed`, 38004 `InvalidNonce`, 38005 `AllowanceExpired`, 38006 `InsufficientAllowance`, 38007 `AmountExceedsPermitted`, 38008 `ExcessiveInvalidation`.
 
 ## Events
@@ -57,6 +65,9 @@ Emitted through the Casper Event Standard (CES).
 | `UnorderedNonceInvalidation` | `invalidate_unordered_nonces` | `owner`, `nonces` |
 | `NonceInvalidation` | `invalidate_nonces` | `owner`, `token`, `spender`, `new_nonce`, `old_nonce` |
 | `Lockdown` | `lockdown`, once per pair | `owner`, `token`, `spender` |
+| `OwnershipTransferStarted` | `transfer_admin` | `previous_owner` (current admin), `new_owner` (pending admin) |
+| `OwnershipTransferred` | `init`, `accept_admin` | `previous_owner` (old admin), `new_owner` (new admin) |
+| `Paused` / `Unpaused` | `pause` / `unpause` | `account` |
 
 - `spender` is the caller of Permit2. The token's own transfer event names Permit2 as the spender, and a CEP-18 token may not emit events at all, so index Permit2's events rather than joining on the token's.
 - An allowance can be tracked from events alone: `Approval` and `Permit` set it, `AllowanceTransfer` subtracts `amount` (unless the allowance is `U256::MAX`), and `Lockdown` sets the amount to zero.
@@ -86,7 +97,7 @@ just build         # wasm/Permit2.wasm
 
 `permit2-cli` (built on `odra-cli`) deploys Permit2 and runs the signed flows against a live network. Contract addresses are recorded in `resources/<network>-contracts.toml`.
 
-Setup: build the Wasm (`just build`), then copy `.env.example` to `.env` and fill in the node, network and key paths. Account 0 (`ODRA_CASPER_LIVENET_SECRET_KEY_PATH`) is the deployer, token owner and signer for `Permit`; account 1 (`ODRA_CASPER_LIVENET_KEY_1`) is the spender that submits calls; account 2 (`ODRA_CASPER_LIVENET_KEY_2`) is the client that approves Permit2 and signs `PermitTransferFrom`.
+Setup: build the Wasm (`just build`), then copy `.env.example` to `.env` and fill in the node, network and key paths. Account 0 (`ODRA_CASPER_LIVENET_SECRET_KEY_PATH`) is the deployer (and so the Permit2 admin), token owner and signer for `Permit`; account 1 (`ODRA_CASPER_LIVENET_KEY_1`) is the spender that submits calls; account 2 (`ODRA_CASPER_LIVENET_KEY_2`) is the client that approves Permit2 and signs `PermitTransferFrom`.
 
 ```bash
 just cli deploy                                   # Permit2, non-upgradable, chain name casper:<network>

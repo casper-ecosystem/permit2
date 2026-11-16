@@ -23,6 +23,8 @@ pub struct Fixture {
     pub env: HostEnv,
     pub permit2: Permit2HostRef,
     pub token: TestTokenHostRef,
+    /// Deployer of Permit2, and so its owner.
+    pub admin: Address,
     /// Token holder and signer. Has approved Permit2 for `U256::MAX`.
     pub alice: Address,
     /// Spender that submits Permit2 calls.
@@ -36,7 +38,9 @@ pub fn setup() -> Fixture {
     let alice = env.get_account(0);
     let bob = env.get_account(1);
     let charlie = env.get_account(2);
+    let admin = env.get_account(3);
 
+    env.set_caller(admin);
     let permit2 = deploy_permit2(&env, CHAIN_NAME);
     let mut token = deploy_token(&env);
     token.mint(&alice, &U256::from(INITIAL_BALANCE));
@@ -49,6 +53,7 @@ pub fn setup() -> Fixture {
         env,
         permit2,
         token,
+        admin,
         alice,
         bob,
         charlie,
