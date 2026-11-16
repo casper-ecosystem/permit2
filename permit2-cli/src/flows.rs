@@ -126,17 +126,23 @@ mod tests {
         recipient: Address,
     }
 
+    /// Permit2 install arguments without CEP-96 metadata.
+    fn init_args(chain_name: &str) -> Permit2InitArgs {
+        Permit2InitArgs {
+            chain_name: chain_name.to_string(),
+            contract_name: None,
+            contract_description: None,
+            contract_icon_uri: None,
+            contract_project_uri: None,
+        }
+    }
+
     fn setup() -> Fixture {
         let env = odra_test::env();
         let owner = env.get_account(0);
         let spender = env.get_account(1);
         let recipient = env.get_account(2);
-        let permit2 = Permit2::deploy(
-            &env,
-            Permit2InitArgs {
-                chain_name: CHAIN_NAME.to_string(),
-            },
-        );
+        let permit2 = Permit2::deploy(&env, init_args(CHAIN_NAME));
         let mut token = TestToken::deploy(
             &env,
             TestTokenInitArgs {
@@ -206,12 +212,7 @@ mod tests {
     #[test]
     fn digests_use_the_deployed_chain_name() {
         let mut f = setup();
-        let mut other = Permit2::deploy(
-            &f.env,
-            Permit2InitArgs {
-                chain_name: "casper:casper".to_string(),
-            },
-        );
+        let mut other = Permit2::deploy(&f.env, init_args("casper:casper"));
         f.env.set_caller(f.owner);
         f.token.approve(&other.address(), &U256::MAX);
         let request = transfer(&f, U256::zero());

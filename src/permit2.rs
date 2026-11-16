@@ -32,6 +32,7 @@ use odra::named_keys::{compound_key_value_storage, single_value_storage};
 use odra::prelude::*;
 use odra::ContractRef;
 use odra_modules::access::Ownable2Step;
+use odra_modules::cep96::{Cep96, Cep96ContractMetadata};
 use odra_modules::security::Pauseable;
 
 /// The only CEP-18 entry point Permit2 calls. Argument names match Odra's
@@ -93,6 +94,8 @@ pub struct Permit2 {
     admin: SubModule<Ownable2Step>,
     /// Emergency stop for transfers and new allowances.
     pauseable: SubModule<Pauseable>,
+    /// CEP-96 contract metadata, fixed at `init`.
+    metadata: SubModule<Cep96>,
 }
 
 #[odra::module]
@@ -102,15 +105,36 @@ impl Permit2 {
             /// Whether the contract is paused.
             fn is_paused(&self) -> bool;
         }
+
+        to self.metadata {
+            /// CEP-96: name, sdescription, icon, and URI of the project.
+            fn contract_name(&self) -> Option<String>;
+            fn contract_description(&self) -> Option<String>;
+            fn contract_icon_uri(&self) -> Option<String>;
+            fn contract_project_uri(&self) -> Option<String>;
+        }
     }
 
-    /// Stores the CAIP-2 chain name, e.g. `casper:casper-test`, and makes the
-    /// caller the contract admin.
-    pub fn init(&mut self, chain_name: String) {
+    /// Stores the CAIP-2 chain name, e.g. `casper:casper-test`, makes the
+    /// caller the contract admin, and stores the CEP-96 metadata.
+    pub fn init(
+        &mut self,
+        chain_name: String,
+        contract_name: Option<String>,
+        contract_description: Option<String>,
+        contract_icon_uri: Option<String>,
+        contract_project_uri: Option<String>,
+    ) {
         self.chain_name.set(chain_name);
         self.used_nonces.init();
         let installer = self.env().caller();
         self.admin.init(installer);
+        self.metadata.init(
+            contract_name,
+            contract_description,
+            contract_icon_uri,
+            contract_project_uri,
+        );
     }
 
     /// The active contract admin, the only account that can pause and unpause.

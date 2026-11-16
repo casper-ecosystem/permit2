@@ -15,9 +15,20 @@ pub fn load_or_deploy_permit2(
 ) -> Result<Permit2HostRef, deploy::Error> {
     let chain_name =
         config::chain_name_from_env().map_err(|message| deploy::Error::OdraError { message })?;
+    let metadata = config::contract_metadata_from_env();
 
-    let permit2 =
-        Permit2::load_or_deploy(env, Permit2InitArgs { chain_name }, container, DEPLOY_GAS)?;
+    let permit2 = Permit2::load_or_deploy(
+        env,
+        Permit2InitArgs {
+            chain_name,
+            contract_name: metadata.name,
+            contract_description: metadata.description,
+            contract_icon_uri: metadata.icon_uri,
+            contract_project_uri: metadata.project_uri,
+        },
+        container,
+        DEPLOY_GAS,
+    )?;
 
     odra_cli::log(format!(
         "✓ Permit2 at {} (chain name {})",

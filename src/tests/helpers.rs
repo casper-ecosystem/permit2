@@ -18,6 +18,11 @@ pub const CHAIN_NAME: &str = "casper:casper-test";
 /// Fixture start time: 1_000 s. Odra's host clock is in milliseconds.
 pub const START_TIME_MS: u64 = 1_000_000;
 pub const INITIAL_BALANCE: u64 = 1_000_000;
+/// CEP-96 metadata the fixture installs Permit2 with.
+pub const CONTRACT_NAME: &str = "Permit2";
+pub const CONTRACT_DESCRIPTION: &str = "Signature-based approvals and transfers for CEP-18 tokens";
+pub const CONTRACT_ICON_URI: &str = "https://example.com/permit2.svg";
+pub const CONTRACT_PROJECT_URI: &str = "https://example.com/permit2";
 
 pub struct Fixture {
     pub env: HostEnv,
@@ -65,6 +70,10 @@ pub fn deploy_permit2(env: &HostEnv, chain_name: &str) -> Permit2HostRef {
         env,
         Permit2InitArgs {
             chain_name: chain_name.to_string(),
+            contract_name: Some(CONTRACT_NAME.to_string()),
+            contract_description: Some(CONTRACT_DESCRIPTION.to_string()),
+            contract_icon_uri: Some(CONTRACT_ICON_URI.to_string()),
+            contract_project_uri: Some(CONTRACT_PROJECT_URI.to_string()),
         },
     )
 }

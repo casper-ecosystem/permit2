@@ -30,6 +30,56 @@ pub fn chain_name_from_env() -> Result<String, String> {
     )
 }
 
+/// CEP-96 metadata variables. Permit2 stores them at install; they cannot
+/// change afterwards.
+pub const CONTRACT_NAME_VAR: &str = "PERMIT2_CONTRACT_NAME";
+pub const CONTRACT_DESCRIPTION_VAR: &str = "PERMIT2_CONTRACT_DESCRIPTION";
+pub const CONTRACT_ICON_URI_VAR: &str = "PERMIT2_CONTRACT_ICON_URI";
+pub const CONTRACT_PROJECT_URI_VAR: &str = "PERMIT2_CONTRACT_PROJECT_URI";
+
+/// Used when [`CONTRACT_NAME_VAR`] is unset or empty.
+pub const DEFAULT_CONTRACT_NAME: &str = "Permit2";
+/// Used when [`CONTRACT_DESCRIPTION_VAR`] is unset or empty.
+pub const DEFAULT_CONTRACT_DESCRIPTION: &str =
+    "Signature-based approvals and transfers for CEP-18 tokens";
+
+/// CEP-96 metadata for `Permit2::init`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContractMetadata {
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub icon_uri: Option<String>,
+    pub project_uri: Option<String>,
+}
+
+/// Name and description fall back to the defaults; the URIs are left unset
+/// when not given. Empty values count as unset.
+pub fn resolve_contract_metadata(
+    name: Option<String>,
+    description: Option<String>,
+    icon_uri: Option<String>,
+    project_uri: Option<String>,
+) -> ContractMetadata {
+    let non_empty = |value: Option<String>| value.filter(|v| !v.is_empty());
+    ContractMetadata {
+        name: non_empty(name).or_else(|| Some(DEFAULT_CONTRACT_NAME.to_string())),
+        description: non_empty(description)
+            .or_else(|| Some(DEFAULT_CONTRACT_DESCRIPTION.to_string())),
+        icon_uri: non_empty(icon_uri),
+        project_uri: non_empty(project_uri),
+    }
+}
+
+/// [`resolve_contract_metadata`] using the process environment.
+pub fn contract_metadata_from_env() -> ContractMetadata {
+    resolve_contract_metadata(
+        std::env::var(CONTRACT_NAME_VAR).ok(),
+        std::env::var(CONTRACT_DESCRIPTION_VAR).ok(),
+        std::env::var(CONTRACT_ICON_URI_VAR).ok(),
+        std::env::var(CONTRACT_PROJECT_URI_VAR).ok(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -59,5 +109,38 @@ mod tests {
         let name = resolve_chain_name(Some(String::new()), Some("casper".to_string()));
         assert_eq!(name, Ok("casper:casper".to_string()));
         assert!(resolve_chain_name(None, Some(String::new())).is_err());
+    }
+
+    #[test]
+    fn metadata_defaults_name_and_description_only() {
+        let metadata = resolve_contract_metadata(None, Some(String::new()), None, None);
+        assert_eq!(
+            metadata,
+            ContractMetadata {
+                name: Some(DEFAULT_CONTRACT_NAME.to_string()),
+                description: Some(DEFAULT_CONTRACT_DESCRIPTION.to_string()),
+                icon_uri: None,
+                project_uri: None,
+            }
+        );
+    }
+
+    #[test]
+    fn metadata_values_override_defaults() {
+        let metadata = resolve_contract_metadata(
+            Some("Name".to_string()),
+            Some("Description".to_string()),
+            Some("https://example.com/icon.svg".to_string()),
+            Some(String::new()),
+        );
+        assert_eq!(
+            metadata,
+            ContractMetadata {
+                name: Some("Name".to_string()),
+                description: Some("Description".to_string()),
+                icon_uri: Some("https://example.com/icon.svg".to_string()),
+                project_uri: None,
+            }
+        );
     }
 }

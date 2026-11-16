@@ -6,8 +6,9 @@ Odra implementation of Uniswap-style Permit2 for CEP-18 tokens.
 
 | Entry point | Mode | Caller |
 | --- | --- | --- |
-| `init(chain_name)` | Setup | Deployer (becomes admin) |
+| `init(chain_name, contract_name, contract_description, contract_icon_uri, contract_project_uri)` | Setup | Deployer (becomes admin) |
 | `chain_name()`, `domain_separator()` | View | Anyone |
+| `contract_name()`, `contract_description()`, `contract_icon_uri()`, `contract_project_uri()` | View (CEP-96) | Anyone |
 | `permit_transfer_from(token, amount, nonce, deadline, owner, public_key, signature, to, requested_amount)` | Signature | Spender |
 | `permit_witness_transfer_from(token, amount, nonce, deadline, owner, public_key, signature, to, requested_amount, witness, witness_type_string)` | Signature | Spender |
 | `is_nonce_used(owner, nonce)` | View | Anyone |
@@ -47,6 +48,7 @@ The owner signs the 32-byte EIP-712 digest with Casper's `crypto::sign`: ed25519
 - `deadline`, `sig_deadline`, `expiration` and the permit `nonce` are `u64` on-chain although typed `uint256` in the signed data, so values above `u64::MAX` (e.g. Uniswap's `MaxUint256` sig deadline) can never be submitted.
 - `invalidate_unordered_nonces` marks up to 256 of the caller's unordered nonces used, skips ones already used, and emits `UnorderedNonceInvalidation` with only the newly used nonces (none if nothing changed); more than 256 reverts with `ExcessiveInvalidation`. The transaction's runtime-args size usually binds first: Casper's Wasm lanes allow at most 1,024 bytes of args, and a random 256-bit nonce serializes to 33 bytes, so about 30 random nonces fit in one transaction (256 fit only when the nonces are small).
 - `invalidate_nonces` reverts with `InvalidNonce` unless `new_nonce` is greater than the current nonce, and with `ExcessiveInvalidation` if it skips more than 65,535 nonces.
+- Metadata (CEP-96): `init` takes an optional `contract_name`, `contract_description`, `contract_icon_uri` and `contract_project_uri`, stored in the CEP-96 named keys of the same names.
 - Admin: the deployer is the admin. The role moves in two steps: `transfer_admin` names a pending admin, who must call `accept_admin`; until then the current admin keeps full control. The role cannot be renounced, so the contract can never be left paused with no one able to unpause it. It is backed by Odra's `Ownable2Step`, which is why its events and error names below say "owner".
 - Pause (Odra `Pauseable`): while paused, `permit_transfer_from`, `permit_witness_transfer_from`, `approve`, `permit` and `transfer_from` revert with 21001 `UnpausedRequired`, before any nonce is consumed. Revocations (`lockdown`, `invalidate_nonces`, `invalidate_unordered_nonces`) and views keep working. `pause` when paused reverts with 21001; `unpause` when not paused with 21000 `PausedRequired`. `pause`, `unpause` and `transfer_admin` from anyone but the admin get 20001 `CallerNotTheOwner`; `accept_admin` from anyone but the pending admin gets 20002 `CallerNotTheNewOwner`.
 - Errors: 38000 `SignatureExpired`, 38001 `InvalidSignature`, 38002 `InvalidSigner`, 38003 `NonceAlreadyUsed`, 38004 `InvalidNonce`, 38005 `AllowanceExpired`, 38006 `InsufficientAllowance`, 38007 `AmountExceedsPermitted`, 38008 `ExcessiveInvalidation`.
@@ -112,6 +114,6 @@ just cli contract Permit2 allowance --owner <account-hash-...> --token <hash-...
 
 Scenarios default `--token` to the deployed `TestToken`; pass `--token <hash-...>` for any other CEP-18. `PermitTransferFrom` picks a random unordered nonce unless `--nonce` is given. Run `just cli scenario <Name> --help` for every option.
 
-The deploy script stores `casper:<ODRA_CASPER_LIVENET_CHAIN_NAME>` as the EIP-712 chain name. Set `PERMIT2_CHAIN_NAME` to store a different value; it cannot be changed after deployment.
+The deploy script stores `casper:<ODRA_CASPER_LIVENET_CHAIN_NAME>` as the EIP-712 chain name. Set `PERMIT2_CHAIN_NAME` to store a different value; it cannot be changed after deployment. The CEP-96 metadata comes from `PERMIT2_CONTRACT_NAME`, `PERMIT2_CONTRACT_DESCRIPTION`, `PERMIT2_CONTRACT_ICON_URI` and `PERMIT2_CONTRACT_PROJECT_URI`; name and description default to `Permit2` and a short description, and the URIs stay unset unless given. These are also fixed at deployment.
 
 `permit2-cli` is also a library: CLIs for contracts built on Permit2 reuse its deploy step (`deploy::load_or_deploy_permit2`), scenarios (`scenarios::{DeployTestToken, ApprovePermit2, ...}`), account and argument helpers, and signing (`flows::{domain, sign}`).
