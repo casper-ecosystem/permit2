@@ -107,7 +107,7 @@ impl Permit2 {
         }
 
         to self.metadata {
-            /// CEP-96: name, sdescription, icon, and URI of the project.
+            /// CEP-96: name, description, icon, and URI of the project.
             fn contract_name(&self) -> Option<String>;
             fn contract_description(&self) -> Option<String>;
             fn contract_icon_uri(&self) -> Option<String>;
