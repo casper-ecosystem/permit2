@@ -1,27 +1,26 @@
-//! Permit2 errors. Codes start at 38,000 so they do not collide with CEP-18
-//! (60,001–60,003), CEP-2612 (36,000–36,001) or CEP-3009 (37,000–37,007).
+//! Permit2 errors. The range is clear of every error in odra-modules.
 
 use odra::prelude::*;
 
 #[odra::odra_error]
 pub enum Error {
     /// `now > deadline` (or `now > sig_deadline`).
-    SignatureExpired = 38_000,
+    SignatureExpired = 40_500,
     /// The signature bytes are malformed, or do not sign the rebuilt digest.
-    InvalidSignature = 38_001,
+    InvalidSignature = 40_501,
     /// The account hash of `public_key` is not `owner`.
-    InvalidSigner = 38_002,
+    InvalidSigner = 40_502,
     /// The unordered nonce was already used.
-    NonceAlreadyUsed = 38_003,
+    NonceAlreadyUsed = 40_503,
     /// The ordered allowance nonce does not match, or would not increase.
-    InvalidNonce = 38_004,
+    InvalidNonce = 40_504,
     /// `now > allowance.expiration`.
-    AllowanceExpired = 38_005,
+    AllowanceExpired = 40_505,
     /// The transfer amount exceeds the stored allowance.
-    InsufficientAllowance = 38_006,
+    InsufficientAllowance = 40_506,
     /// `requested_amount` exceeds the signed `amount`.
-    AmountExceedsPermitted = 38_007,
+    AmountExceedsPermitted = 40_507,
     /// `invalidate_nonces` tried to skip more than 65,535 nonces, or
     /// `invalidate_unordered_nonces` got more than 256.
-    ExcessiveInvalidation = 38_008,
+    ExcessiveInvalidation = 40_508,
 }

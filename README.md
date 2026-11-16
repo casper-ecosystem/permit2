@@ -51,7 +51,7 @@ The owner signs the 32-byte EIP-712 digest with Casper's `crypto::sign`: ed25519
 - Metadata (CEP-96): `init` takes an optional `contract_name`, `contract_description`, `contract_icon_uri` and `contract_project_uri`, stored in the CEP-96 named keys of the same names.
 - Admin: the deployer is the admin. The role moves in two steps: `transfer_admin` names a pending admin, who must call `accept_admin`; until then the current admin keeps full control. The role cannot be renounced, so the contract can never be left paused with no one able to unpause it. It is backed by Odra's `Ownable2Step`, which is why its events and error names below say "owner".
 - Pause (Odra `Pauseable`): while paused, `permit_transfer_from`, `permit_witness_transfer_from`, `approve`, `permit` and `transfer_from` revert with 21001 `UnpausedRequired`, before any nonce is consumed. Revocations (`lockdown`, `invalidate_nonces`, `invalidate_unordered_nonces`) and views keep working. `pause` when paused reverts with 21001; `unpause` when not paused with 21000 `PausedRequired`. `pause`, `unpause` and `transfer_admin` from anyone but the admin get 20001 `CallerNotTheOwner`; `accept_admin` from anyone but the pending admin gets 20002 `CallerNotTheNewOwner`.
-- Errors: 38000 `SignatureExpired`, 38001 `InvalidSignature`, 38002 `InvalidSigner`, 38003 `NonceAlreadyUsed`, 38004 `InvalidNonce`, 38005 `AllowanceExpired`, 38006 `InsufficientAllowance`, 38007 `AmountExceedsPermitted`, 38008 `ExcessiveInvalidation`.
+- Errors: 40500 `SignatureExpired`, 40501 `InvalidSignature`, 40502 `InvalidSigner`, 40503 `NonceAlreadyUsed`, 40504 `InvalidNonce`, 40505 `AllowanceExpired`, 40506 `InsufficientAllowance`, 40507 `AmountExceedsPermitted`, 40508 `ExcessiveInvalidation`.
 
 ## Events
 
