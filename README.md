@@ -72,7 +72,7 @@ Emitted through the Casper Event Standard (CES).
 | `OwnershipTransferred` | `init`, `accept_admin` | `previous_owner` (old admin), `new_owner` (new admin) |
 | `Paused` / `Unpaused` | `pause` / `unpause` | `account` |
 
-- `spender` is the caller of Permit2. The token's own transfer event names Permit2 as the spender, and a CEP-18 token may not emit events at all, so index Permit2's events rather than joining on the token's.
+- `spender` is the caller of Permit2. The token's own transfer event names Permit2 as the spender, and a CEP-18 token may not emit events at all.
 - An allowance can be tracked from events alone: `Approval` and `Permit` set it, `AllowanceTransfer` subtracts `amount` (unless the allowance is `U256::MAX`), and `Lockdown` sets the amount to zero without changing the nonce.
 - `expiration` is the stored value: an `expiration` of `0` is already replaced by the block time. `Permit.nonce` is the nonce the permit consumed; the next one is `nonce + 1`.
 - `witness` is the 32-byte `hashStruct` the owner signed. A spender that emits the readable witness values in its own event lets observers check them against this hash.
