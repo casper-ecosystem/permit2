@@ -54,6 +54,13 @@ The owner signs the 32-byte EIP-712 digest with Casper's `crypto::sign`: ed25519
 - Pause (Odra `Pauseable`): while paused, `permit_transfer_from`, `permit_witness_transfer_from`, `approve`, `permit` and `transfer_from` revert with 21001 `UnpausedRequired`, before any nonce is consumed. Revocations (`lockdown`, `invalidate_nonces`, `invalidate_unordered_nonces`) and views keep working. `pause` when paused reverts with 21001; `unpause` when not paused with 21000 `PausedRequired`. `pause`, `unpause` and `transfer_admin` from anyone but the admin get 20001 `CallerNotTheOwner`; `accept_admin` from anyone but the pending admin gets 20002 `CallerNotTheNewOwner`.
 - Errors: 40500 `SignatureExpired`, 40501 `InvalidSignature`, 40502 `InvalidSigner`, 40503 `NonceAlreadyUsed`, 40504 `InvalidNonce`, 40505 `AllowanceExpired`, 40506 `InsufficientAllowance`, 40507 `AmountExceedsPermitted`, 40508 `ExcessiveInvalidation`.
 
+## Security considerations
+
+Permit2 accepts a signature only from the key whose account hash is `owner`. It does not read the account's associated keys, their weights or its action thresholds.
+
+- **Key rotation.** A Casper account hash is derived from the account's original public key and never changes. That key keeps signing valid transfers and permits after it is removed from the account's associated keys, and a rotated-in key cannot sign them at all. If you rotate out a key, for example after a compromise, revoke the Permit2 allowance by calling `approve(Permit2, 0)` on each CEP-18 token. `lockdown` and nonce invalidation are not enough, because the old key can sign new permits.
+- **Multi-key accounts.** The original key alone can authorize transfers, whatever its weight and the account's thresholds. Accounts that rely on weighted keys or multisig, such as treasuries, should not approve Permit2.
+
 ## Events
 
 Emitted through the Casper Event Standard (CES).
