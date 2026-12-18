@@ -11,7 +11,9 @@
 //! Only the admin can pause. While paused, transfers and new allowances revert
 //! with `UnpausedRequired`; revocations (`lockdown`, `invalidate_nonces`,
 //! `invalidate_unordered_nonces`) keep working so token owners can protect
-//! themselves during an incident.
+//! themselves during an incident. As in Uniswap, `lockdown` keeps the permit
+//! nonce: to revoke a spender fully, call `invalidate_nonces` first, then
+//! `lockdown`.
 use crate::eip712::{
     self, PermitDetails, PermitSingle, PermitTransferFrom, PermitWitnessTransferFrom,
     TokenPermissions,
@@ -414,6 +416,10 @@ impl Permit2 {
     }
 
     /// Sets the caller's allowance amount to zero for each `(token, spender)`.
+    /// As in Uniswap, the permit nonce and expiration are unchanged, so an unused
+    /// signed `PermitSingle` still restores the allowance until its `sig_deadline`.
+    /// To revoke fully, first call `invalidate_nonces` past the highest nonce
+    /// signed for the pair, then `lockdown`.
     pub fn lockdown(&mut self, approvals: Vec<TokenSpenderPair>) {
         let owner = self.env().caller();
         for TokenSpenderPair { token, spender } in approvals {

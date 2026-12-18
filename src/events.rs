@@ -22,8 +22,7 @@ pub struct Permit {
     pub nonce: u64,
 }
 
-/// An allowance transfer moved tokens; lets indexers skip joining token events
-/// and track the remaining allowance.
+/// An allowance transfer moved tokens.
 #[odra::event]
 pub struct AllowanceTransfer {
     pub owner: Address,
@@ -33,7 +32,7 @@ pub struct AllowanceTransfer {
     pub amount: U256,
 }
 
-/// A signature transfer moved tokens; lets indexers skip joining token events.
+/// A signature transfer moved tokens.
 #[odra::event]
 pub struct PermittedTransfer {
     pub owner: Address,
